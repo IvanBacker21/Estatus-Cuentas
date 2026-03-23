@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Operativo y Comercial</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #f8fafc;        
+            --card-bg: #ffffff;
+            --text-main: #1e293b;       
+            --text-muted: #64748b;      
+            --primary: #1e40af;         
+            --secondary: #0ea5e9;       
+            --success: #059669;         
+            --warning: #d97706;         
+            --danger: #dc2626;          
+            --border: #e2e8f0;          
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            --border-radius: 12px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', 'Segoe UI', sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); padding: 2rem; }
+        .container { max-width: 1250px; margin: 0 auto; }
+        
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; border-bottom: 2px solid var(--border); padding-bottom: 1rem; }
+        h1 { font-size: 1.8rem; font-weight: 700; color: var(--text-main); letter-spacing: -0.5px; }
+
+        .filters-container { display: none; align-items: center; gap: 0.8rem; margin-bottom: 1.5rem; background: var(--card-bg); padding: 1rem 1.5rem; border-radius: var(--border-radius); box-shadow: var(--shadow); border-left: 5px solid var(--secondary); }
+        .filter-pill { background-color: var(--primary); color: white; padding: 0.4rem 0.8rem; border-radius: 20px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; gap: 5px; }
+        .filter-pill:hover { background-color: #1e3a8a; transform: scale(1.05); }
+        .clear-all-btn { background-color: var(--text-muted); color: white; border: none; padding: 0.4rem 1rem; border-radius: 20px; font-weight: 600; cursor: pointer; margin-left: auto; transition: 0.2s; }
+        .clear-all-btn:hover { background-color: #475569; }
+
+        #error-banner { display: none; background-color: #fef2f2; border-left: 5px solid var(--danger); padding: 1.2rem; border-radius: var(--border-radius); margin-bottom: 2rem; color: #b91c1c; font-weight: 600; box-shadow: var(--shadow); }
+
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
+        .kpi-card { background: var(--card-bg); padding: 1.8rem 1.5rem; border-radius: var(--border-radius); box-shadow: var(--shadow); display: flex; flex-direction: column; border-top: 4px solid var(--primary); position: relative; transition: transform 0.2s; }
+        .kpi-card:hover { transform: translateY(-3px); }
+        .kpi-card:nth-child(1) { border-top-color: var(--primary); }
+        .kpi-card:nth-child(2) { border-top-color: var(--success); }
+        .kpi-card:nth-child(3) { border-top-color: var(--text-muted); }
+        
+        .kpi-title { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; padding-right: 20px;}
+        .kpi-value { font-size: 3rem; font-weight: 800; margin-top: 0.5rem; color: var(--text-main); line-height: 1; }
+
+        .charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5rem; margin-bottom: 2rem; }
+        .chart-card { background: var(--card-bg); padding: 1.5rem; border-radius: var(--border-radius); box-shadow: var(--shadow); position: relative; }
+        .chart-card h3 { margin-bottom: 1.5rem; font-size: 1.1rem; font-weight: 600; color: var(--text-main); text-align: center; }
+        .chart-subtitle { text-align: center; font-size: 0.8rem; color: var(--text-muted); margin-top: -1rem; margin-bottom: 1rem; }
+        /* Se mantiene .chart-full en CSS por si a futuro la necesitas, pero ya no se aplica a la gráfica 1 */
+        .chart-full { grid-column: 1 / -1; }
+
+        /* GRÁFICA A LA MEDIDA (Sin Huecos) */
+        .custom-chart-wrapper { display: flex; align-items: flex-end; justify-content: space-around; height: 220px; margin-top: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+        .custom-month-col { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; flex: 1; }
+        .custom-bars-row { display: flex; align-items: flex-end; justify-content: center; gap: 4px; height: 100%; width: 100%; }
+        .custom-bar { width: clamp(15px, 3vw, 40px); border-radius: 4px 4px 0 0; cursor: pointer; transition: transform 0.2s, opacity 0.2s; position: relative; }
+        .custom-bar:hover { transform: scaleY(1.05); opacity: 0.85; }
+        .custom-month-label { margin-top: 10px; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; }
+        .custom-legend { display: flex; justify-content: center; gap: 1rem; margin-top: 1.5rem; flex-wrap: wrap; }
+        
+        .custom-bar .tooltip-data { visibility: hidden; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 8px; background: #1e293b; color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; z-index: 20; box-shadow: var(--shadow); opacity: 0; transition: 0.2s; }
+        .custom-bar .tooltip-data::after { content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border-width: 5px; border-style: solid; border-color: #1e293b transparent transparent transparent; }
+        .custom-bar:hover .tooltip-data { visibility: visible; opacity: 1; }
+
+        .table-card { background: var(--card-bg); padding: 1.5rem; border-radius: var(--border-radius); box-shadow: var(--shadow); overflow-x: auto; margin-bottom: 2rem; position: relative; }
+        .table-card h3 { margin-bottom: 1.5rem; font-size: 1.2rem; font-weight: 600; padding-right: 25px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+        
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th, td { padding: 1rem; border-bottom: 1px solid var(--border); }
+        th { color: var(--text-muted); font-weight: 600; background-color: #f8fafc; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        tr:hover { background-color: #f1f5f9; }
+        
+        .badge { padding: 0.4rem 0.8rem; border-radius: 20px; font-size: 0.8rem; font-weight: 600; display: inline-block; text-align: center; min-width: 100px; }
+        .badge.green { background-color: var(--success); color: #fff; }
+        .badge.yellow { background-color: var(--warning); color: #fff; }
+        .badge.red { background-color: var(--danger); color: #fff; }
+        .badge.gray { background-color: var(--text-muted); color: #fff; }
+        .badge.blue { background-color: var(--primary); color: #fff; }
+
+        .matrix-container { max-height: 450px; overflow-y: auto; border-radius: 8px; border: 1px solid var(--border); }
+        .matrix-container thead th { position: sticky; top: 0; z-index: 1; box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.1); }
+
+        .info-icon { position: absolute; top: 15px; right: 15px; cursor: help; color: #94a3b8; font-size: 1.2rem; display: inline-flex; align-items: center; justify-content: center; z-index: 10; }
+        .info-tooltip { visibility: hidden; width: 280px; background-color: #1e293b; color: #f8fafc; text-align: left; border-radius: 8px; padding: 12px 15px; position: absolute; z-index: 100; top: 35px; right: -10px; font-size: 0.8rem; font-weight: normal; opacity: 0; transition: opacity 0.3s; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.5); line-height: 1.5; pointer-events: none; }
+        .info-tooltip::after { content: ""; position: absolute; bottom: 100%; right: 15px; border-width: 6px; border-style: solid; border-color: transparent transparent #1e293b transparent; }
+        .info-icon:hover .info-tooltip { visibility: visible; opacity: 1; }
+        .info-tooltip strong { color: var(--secondary); }
+
+        .loader-container { text-align: center; padding: 4rem; }
+        .spinner { border: 4px solid #e2e8f0; border-top: 4px solid var(--primary); border-radius: 50%; width: 45px; height: 45px; animation: spin 1s linear infinite; margin: 0 auto 1.5rem auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .dashboard-content { display: none; }
+
+        @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } .kpi-value { font-size: 2.2rem; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Dashboard Ejecutivo y Comercial</h1>
+        <div id="last-update" style="color: var(--text-muted); font-size: 0.9rem; font-weight: 500;"></div>
+    </header>
+
+    <div id="error-banner">⚠️ Error de conexión: El archivo de Google Sheets es Privado. Cambia los permisos a "Cualquier usuario con el vínculo" y recarga la página.</div>
+
+    <div id="loader" class="loader-container">
+        <div class="spinner"></div>
+        <p style="color: var(--text-muted); font-size: 1.1rem; font-weight: 500;">Sincronizando y estructurando matrices...</p>
+    </div>
+
+    <div id="dashboard-content" class="dashboard-content">
+        
+        <div id="filters-container" class="filters-container">
+            <span style="font-weight: 700; color: var(--text-main);">Filtros Activos:</span>
+            <span id="f-month" class="filter-pill" onclick="clearFilter('month')"></span>
+            <span id="f-am" class="filter-pill" onclick="clearFilter('am')"></span>
+            <span id="f-status" class="filter-pill" onclick="clearFilter('status')"></span>
+            <button class="clear-all-btn" onclick="clearAllFilters()">Restablecer Filtros</button>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="info-icon">ℹ️
+                    <div class="info-tooltip"><strong>Total de Propuestas:</strong><br>Suma de filas válidas en la pestaña "Propuestas".</div>
+                </div>
+                <div class="kpi-title">Total de Propuestas</div>
+                <div class="kpi-value" id="kpi-propuestas" style="color: var(--primary);">0</div>
+            </div>
+            
+            <div class="kpi-card">
+                <div class="info-icon">ℹ️
+                    <div class="info-tooltip"><strong>Campañas Activas:</strong><br>Conteo estricto de la Columna E en las pestañas de los Accounts Titulares.</div>
+                </div>
+                <div class="kpi-title">Campañas Activas (Operando)</div>
+                <div class="kpi-value" id="kpi-activas" style="color: var(--success);">0</div>
+            </div>
+            
+            <div class="kpi-card">
+                <div class="info-icon">ℹ️
+                    <div class="info-tooltip"><strong>Campañas Finalizadas:</strong><br>Lectura de la pestaña histórica, distribuida por AM o enviada a "Otras" si fue gestionada por ejecutivos pasados.</div>
+                </div>
+                <div class="kpi-title">Campañas Finalizadas (Histórico)</div>
+                <div class="kpi-value" id="kpi-cerradas" style="color: var(--text-muted);">0</div>
+            </div>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-card">
+                <div class="info-icon">ℹ️
+                    <div class="info-tooltip"><strong>Propuestas por Mes:</strong><br>Gráfica creada a la medida. Si un ejecutivo tiene "0", su barra se elimina físicamente y las demás se recorren para no dejar ningún hueco.</div>
+                </div>
+                <h3>Evolución de Propuestas por Mes</h3>
+                <div class="chart-subtitle">Da clic en una barra para filtrar el mes, o en la leyenda para filtrar el ejecutivo.</div>
+                
+                <div id="custom-propuestas-chart" class="custom-chart-wrapper">
+                    </div>
+                <div id="custom-propuestas-legend" class="custom-legend">
+                    </div>
+            </div>
+
+            <div class="chart-card">
+                <div class="info-icon">ℹ️
+                    <div class="info-tooltip"><strong>Estatus (Columna K):</strong><br>Clic en la barra para ver qué campañas y ejecutivos están en esa fase.</div>
+                </div>
+                <h3>Estatus del Embudo (Propuestas)</h3>
+                <div class="chart-subtitle">Clic en la barra para aislar ese Estatus</div>
+                <canvas id="estatusChart"></canvas>
+            </div>
+
+            <div class="chart-card">
+                <div class="info-icon">ℹ️
+                    <div class="info-tooltip"><strong>Carga de Trabajo:</strong><br>Muestra las campañas Activas. AMs con 0 activas se ocultan automáticamente.</div>
+                </div>
+                <h3>Carga de Trabajo Actual (Activas)</h3>
+                <div class="chart-subtitle">Clic en la barra para filtrar por Account Manager</div>
+                <canvas id="activasChart"></canvas>
+            </div>
+            
+            <div class="chart-card">
+                <div class="info-icon">ℹ️
+                    <div class="info-tooltip"><strong>Desempeño Histórico:</strong><br>Apila Activas vs Finalizadas. Acotaciones desactivadas para mayor limpieza visual.</div>
+                </div>
+                <h3>Desempeño Histórico (Activas vs Finalizadas)</h3>
+                <div class="chart-subtitle">Clic en la barra para filtrar por Account Manager</div>
+                <canvas id="stackedChart"></canvas>
+            </div>
+        </div>
+
+        <div class="table-card">
+            <h3>Matriz de Ocupación por Account Manager</h3>
+            <table id="summary-table">
+                <thead>
+                    <tr>
+                        <th>Account Manager</th>
+                        <th>Campañas Activas</th>
+                        <th>Nivel Ocupación</th>
+                        <th>Estado de Carga</th>
+                        <th style="border-left: 1px solid var(--border);">Campañas Finalizadas</th>
+                        <th>Total Gestionado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    </tbody>
+            </table>
+        </div>
+
+        <div class="table-card">
+            <h3>Registro General y Transparencia de Datos</h3>
+            <div class="matrix-container">
+                <table id="matrix-table">
+                    <thead>
+                        <tr>
+                            <th>Categoría</th>
+                            <th>Account Manager</th>
+                            <th>Mes Reportado</th>
+                            <th>Nombre de la Cuenta / Campaña</th>
+                            <th>Estatus</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    Chart.defaults.font.family = "'Inter', 'Segoe UI', sans-serif";
+    Chart.defaults.color = '#64748b'; 
+    
+    const cleanScales = {
+        x: { grid: { display: false }, border: { display: false } },
+        y: { display: false, beginAtZero: true } 
+    };
+    
+    const stackedScales = {
+        x: { stacked: true, grid: { display: false }, border: { display: false } },
+        y: { stacked: true, display: false, beginAtZero: true }
+    };
+
+    const SHEET_ID = '1FeY2XSCUQjquXm1Zlzm20fV9WsM2jsfY1IaQVAmFVpw';
+    
+    const ACTIVE_ACCOUNTS = ['Andrea', 'Pamela', 'Mónica', 'Javier'];
+    const ALL_ACCOUNTS = ['Andrea', 'Pamela', 'Mónica', 'Javier', 'Otras'];
+    const MESES_ORDEN = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    
+    let allData = { propuestas: [], activas: [], finalizadas: [] };
+    let filters = { month: null, am: null, status: null };
+    let chartInstances = {};
+
+    const palette = {
+        'Andrea': '#1e40af',    
+        'Pamela': '#ea580c',    
+        'Mónica': '#6d28d9',    
+        'Javier': '#059669',    
+        'Otras': '#94a3b8'      
+    };
+
+    const lightPalette = {
+        'Andrea': '#93c5fd',    
+        'Pamela': '#fdba74',    
+        'Mónica': '#c4b5fd',    
+        'Javier': '#6ee7b7',    
+        'Otras': '#e2e8f0'      
+    };
+
+    const generalPalette = ['#1e40af', '#ea580c', '#059669', '#6d28d9', '#0ea5e9', '#d97706', '#dc2626'];
+
+    async function fetchSheetData(sheetName, query = '') {
+        let url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${sheetName}&headers=1`;
+        if (query) url += `&tq=${encodeURIComponent(query)}`;
+        try {
+            const response = await fetch(url);
+            const text = await response.text();
+            if (text.includes('<!DOCTYPE html>') || text.includes('Sign in')) return { error: true };
+            const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S\w]+)\);/);
+            if (match) return JSON.parse(match[1]).table;
+            return null;
+        } catch (error) {
+            console.error(`Error hoja ${sheetName}:`, error);
+            return null;
+        }
+    }
+
+    function parseMonthString(val) {
+        if (!val) return 'Desconocido';
+        let str = String(val).trim().toLowerCase();
+        let found = MESES_ORDEN.find(m => m.toLowerCase() === str);
+        if (found) return found;
+
+        if (str.startsWith('date(')) {
+            const parts = str.match(/date\((\d+),\s*(\d+)/);
+            if (parts && parts[2]) {
+                const mIdx = parseInt(parts[2]);
+                if (mIdx >= 0 && mIdx <= 11) return MESES_ORDEN[mIdx];
+            }
+        }
+        const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (isoMatch) {
+            const mIdx = parseInt(isoMatch[2]) - 1;
+            if (mIdx >= 0 && mIdx <= 11) return MESES_ORDEN[mIdx];
+        }
+        const eurMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+        if (eurMatch) {
+            const mIdx = parseInt(eurMatch[2]) - 1;
+            if (mIdx >= 0 && mIdx <= 11) return MESES_ORDEN[mIdx];
+        }
+        return 'Desconocido';
+    }
+
+    function normalizeStr(str) {
+        return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    }
+
+    async function loadAllData() {
+        const propTable = await fetchSheetData('Propuestas');
+        if (propTable && propTable.error) {
+            document.getElementById('loader').style.display = 'none';
+            document.getElementById('error-banner').style.display = 'block';
+            return;
+        }
+        if (propTable && propTable.rows) {
+            let colName = 0; let colAM = 2; let colReqDate = 4; let colStatus = 10; 
+            
+            if(propTable.cols) {
+                const nIdx = propTable.cols.findIndex(c => c.label && c.label.toLowerCase().includes('campaña'));
+                const amIdx = propTable.cols.findIndex(c => c.label && c.label.toLowerCase() === 'am');
+                const reqIdx = propTable.cols.findIndex(c => c.label && c.label.toLowerCase().includes('solicitud'));
+                const stIdx = propTable.cols.findIndex(c => c.label && c.label.toLowerCase().includes('estatus'));
+                
+                if(nIdx !== -1) colName = nIdx;
+                if(amIdx !== -1) colAM = amIdx;
+                if(reqIdx !== -1) colReqDate = reqIdx;
+                if(stIdx !== -1) colStatus = stIdx;
+            }
+
+            propTable.rows.forEach(row => {
+                let nameVal = row.c?.[colName]?.v ? String(row.c[colName].v).trim() : '';
+                let amVal = row.c?.[colAM]?.v ? String(row.c[colAM].v).trim() : 'Otras';
+                let dateVal = row.c?.[colReqDate]?.v ? row.c[colReqDate].v : null;
+                let statusVal = row.c?.[colStatus]?.v ? String(row.c[colStatus].v).trim() : 'Sin Estatus asignado';
+
+                if (nameVal && !nameVal.toLowerCase().startsWith('total')) {
+                    const amNorm = normalizeStr(amVal);
+                    let matchedAm = ACTIVE_ACCOUNTS.find(a => amNorm.includes(normalizeStr(a))) || 'Otras';
+                    allData.propuestas.push({ name: nameVal, am: matchedAm, month: parseMonthString(dateVal), status: statusVal });
+                }
+            });
+        }
+
+        for (const account of ACTIVE_ACCOUNTS) {
+            const accTable = await fetchSheetData(account, 'select A, E');
+            if (accTable && accTable.rows) {
+                accTable.rows.forEach((row) => {
+                    let monthVal = row.c?.[0]?.v ? row.c[0].v : null;
+                    let nameVal = row.c?.[1]?.v ? String(row.c[1].v).trim() : '';
+                    
+                    if (nameVal && !nameVal.toLowerCase().startsWith('total')) {
+                        allData.activas.push({ name: nameVal, am: account, month: parseMonthString(monthVal) });
+                    }
+                });
+            }
+        }
+
+        const finTable = await fetchSheetData('Campañas Finalizadas');
+        if (finTable && finTable.rows) {
+            let colMonth = 0; let colAM = 2; let colClient = 3;
+            
+            if(finTable.cols) {
+                const mIdx = finTable.cols.findIndex(c => c.label && c.label.toLowerCase().includes('mes'));
+                const amIdx = finTable.cols.findIndex(c => c.label && c.label.toLowerCase() === 'am');
+                const cIdx = finTable.cols.findIndex(c => c.label && c.label.toLowerCase().includes('campaña'));
+                if(mIdx !== -1) colMonth = mIdx;
+                if(amIdx !== -1) colAM = amIdx;
+                if(cIdx !== -1) colClient = cIdx;
+            }
+
+            finTable.rows.forEach(row => {
+                let monthVal = row.c?.[colMonth]?.v ? row.c[colMonth].v : null;
+                let amVal = row.c?.[colAM]?.v ? String(row.c[colAM].v).trim() : 'Otras';
+                let nameVal = row.c?.[colClient]?.v ? String(row.c[colClient].v).trim() : '';
+
+                if (nameVal && !nameVal.toLowerCase().startsWith('total')) {
+                    const amNorm = normalizeStr(amVal);
+                    let matchedAm = ACTIVE_ACCOUNTS.find(a => amNorm.includes(normalizeStr(a))) || 'Otras';
+                    allData.finalizadas.push({ name: nameVal, am: matchedAm, month: parseMonthString(monthVal) });
+                }
+            });
+        }
+
+        document.getElementById('loader').style.display = 'none';
+        document.getElementById('dashboard-content').style.display = 'block';
+        applyFilters();
+        
+        const now = new Date();
+        document.getElementById('last-update').innerText = `Última sincronización: ${now.toLocaleDateString()} a las ${now.toLocaleTimeString()}`;
+    }
+
+    function applyFilters() {
+        let fp = allData.propuestas.filter(p => (!filters.am || p.am === filters.am) && (!filters.month || p.month === filters.month) && (!filters.status || p.status === filters.status));
+        let fa = allData.activas.filter(a => (!filters.am || a.am === filters.am) && (!filters.month || a.month === filters.month) && (!filters.status));
+        let ff = allData.finalizadas.filter(f => (!filters.am || f.am === filters.am) && (!filters.month || f.month === filters.month) && (!filters.status));
+
+        updateFilterUI();
+        renderKPIs(fp, fa, ff);
+        renderTables(fp, fa, ff);
+        renderCharts(fp, fa, ff);
+    }
+
+    function updateFilterUI() {
+        const fc = document.getElementById('filters-container');
+        const fm = document.getElementById('f-month');
+        const fa = document.getElementById('f-am');
+        const fs = document.getElementById('f-status');
+        let active = false;
+        
+        if(filters.month) { fm.style.display = 'inline-flex'; fm.innerHTML = `Mes: ${filters.month} ✖`; active = true; } else { fm.style.display = 'none'; }
+        if(filters.am) { fa.style.display = 'inline-flex'; fa.innerHTML = `AM: ${filters.am} ✖`; active = true; } else { fa.style.display = 'none'; }
+        if(filters.status) { fs.style.display = 'inline-flex'; fs.innerHTML = `Estatus: ${filters.status} ✖`; active = true; } else { fs.style.display = 'none'; }
+        fc.style.display = active ? 'flex' : 'none';
+    }
+
+    function clearFilter(type) { filters[type] = null; applyFilters(); }
+    function clearAllFilters() { filters = { month: null, am: null, status: null }; applyFilters(); }
+
+    function renderKPIs(fp, fa, ff) {
+        document.getElementById('kpi-propuestas').innerText = fp.length;
+        document.getElementById('kpi-activas').innerText = fa.length;
+        document.getElementById('kpi-cerradas').innerText = ff.length;
+    }
+
+    function renderTables(fp, fa, ff) {
+        let globalActivas = fa.length;
+        const averageActivas = globalActivas / ACTIVE_ACCOUNTS.length;
+        
+        let accountsArray = ALL_ACCOUNTS.map(acc => {
+            return { name: acc, activas: fa.filter(a => a.am === acc).length, finalizadas: ff.filter(f => f.am === acc).length };
+        });
+
+        accountsArray.sort((a, b) => {
+            if (a.name === 'Otras') return 1;
+            if (b.name === 'Otras') return -1;
+            return a.activas - b.activas;
+        });
+
+        const tbody = document.querySelector('#summary-table tbody');
+        tbody.innerHTML = '';
+
+        accountsArray.forEach(acc => {
+            let total = acc.activas + acc.finalizadas;
+            if (total === 0) return; 
+
+            const occupancyPct = globalActivas === 0 ? 0 : Math.round((acc.activas / globalActivas) * 100);
+            let statusClass = 'green';
+            let statusText = 'Disponible';
+            
+            if (acc.name === 'Otras') {
+                statusClass = 'gray'; statusText = 'N/A';
+            } else {
+                if (acc.activas > averageActivas * 1.2 && acc.activas > 0) { statusClass = 'red'; statusText = 'Alta Carga'; } 
+                else if (acc.activas >= averageActivas * 0.8 && acc.activas > 0) { statusClass = 'yellow'; statusText = 'Balanceado'; }
+            }
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td style="font-weight: 600;">${acc.name}</td>
+                <td style="font-size: 1.2rem; font-weight: 800; color: ${acc.name === 'Otras' ? 'var(--text-muted)' : 'var(--success)'};">${acc.activas}</td>
+                <td>${acc.name === 'Otras' ? '-' : occupancyPct + '%'}</td>
+                <td><span class="badge ${statusClass}">${statusText}</span></td>
+                <td style="border-left: 1px solid var(--border); color: var(--text-muted); font-weight: 600;">${acc.finalizadas}</td>
+                <td style="font-weight: 800;">${total}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        const matrixBody = document.querySelector('#matrix-table tbody');
+        matrixBody.innerHTML = '';
+
+        let combined = [];
+        fp.forEach(p => combined.push({ cat: 'Propuesta', am: p.am, month: p.month, name: p.name, status: p.status, cclass: 'blue' }));
+        fa.forEach(a => combined.push({ cat: 'Campaña Activa', am: a.am, month: a.month, name: a.name, status: 'Operando', cclass: 'green' }));
+        ff.forEach(f => combined.push({ cat: 'Finalizada', am: f.am, month: f.month, name: f.name, status: 'Cerrada (Histórico)', cclass: 'gray' }));
+
+        combined.sort((a,b) => a.am.localeCompare(b.am));
+
+        if(combined.length === 0) {
+            matrixBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 2rem; color: var(--text-muted);">No se encontraron datos para los filtros seleccionados.</td></tr>';
+        }
+
+        combined.forEach(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><span class="badge ${item.cclass}">${item.cat}</span></td>
+                <td style="font-weight: 600;">${item.am}</td>
+                <td>${item.month}</td>
+                <td style="font-weight: 500;">${item.name}</td>
+                <td style="color: var(--text-muted); font-size: 0.9rem;">${item.status}</td>
+            `;
+            matrixBody.appendChild(tr);
+        });
+    }
+
+    function buildChart(id, config) {
+        if (chartInstances[id]) chartInstances[id].destroy();
+        chartInstances[id] = new Chart(document.getElementById(id).getContext('2d'), config);
+    }
+
+    const handleChartClick = (filterType) => (e, elements, chart) => {
+        if (elements.length > 0) {
+            const index = elements[0].index;
+            const label = chart.data.labels[index];
+            filters[filterType] = label;
+            applyFilters();
+        }
+    };
+
+    function renderCharts(fp, fa, ff) {
+        
+        // ---- GRÁFICA 1: PROPUESTAS POR MES (A LA MEDIDA SIN HUECOS) ----
+        const propContainer = document.getElementById('custom-propuestas-chart');
+        const propLegend = document.getElementById('custom-propuestas-legend');
+        propContainer.innerHTML = '';
+        propLegend.innerHTML = '';
+
+        let presentMonths = new Set(fp.map(p => p.month).filter(m => m !== 'Desconocido'));
+        let sortedMonths = MESES_ORDEN.filter(m => presentMonths.has(m));
+        if (fp.some(p => p.month === 'Desconocido')) sortedMonths.push('Desconocido');
+
+        // Encontrar el valor máximo para escalar la altura de las barras
+        let maxVal = 0;
+        let monthData = {};
+
+        sortedMonths.forEach(m => {
+            monthData[m] = [];
+            ALL_ACCOUNTS.forEach(acc => {
+                let count = fp.filter(p => p.am === acc && p.month === m).length;
+                if (count > 0) {
+                    monthData[m].push({ am: acc, count: count });
+                    if (count > maxVal) maxVal = count;
+                }
+            });
+        });
+
+        if (maxVal === 0) {
+            propContainer.innerHTML = '<p style="margin:auto; color:var(--text-muted);">No hay datos para los filtros seleccionados.</p>';
+        } else {
+            // Renderizar la gráfica a la medida (DOM)
+            sortedMonths.forEach(m => {
+                if (monthData[m].length === 0) return; 
+
+                const col = document.createElement('div');
+                col.className = 'custom-month-col';
+
+                const barsRow = document.createElement('div');
+                barsRow.className = 'custom-bars-row';
+
+                monthData[m].forEach(data => {
+                    const bar = document.createElement('div');
+                    bar.className = 'custom-bar';
+                    bar.style.backgroundColor = palette[data.am] || '#94a3b8';
+                    
+                    // Altura proporcional (Mínimo 8% para que se alcance a ver el color si el valor es bajo)
+                    let heightPct = Math.max((data.count / maxVal) * 100, 8); 
+                    bar.style.height = `${heightPct}%`;
+                    
+                    // Al dar clic en la barra, filtra por MES
+                    bar.onclick = () => { filters['month'] = m; applyFilters(); };
+
+                    const tooltip = document.createElement('div');
+                    tooltip.className = 'tooltip-data';
+                    tooltip.innerHTML = `<strong>${data.am}</strong><br>Propuestas: ${data.count}`;
+                    bar.appendChild(tooltip);
+
+                    barsRow.appendChild(bar);
+                });
+
+                const label = document.createElement('div');
+                label.className = 'custom-month-label';
+                label.innerText = m.substring(0,3); 
+
+                col.appendChild(barsRow);
+                col.appendChild(label);
+                propContainer.appendChild(col);
+            });
+            
+            // Construir leyenda interactiva debajo
+            let presentAms = new Set();
+            Object.values(monthData).forEach(arr => arr.forEach(d => presentAms.add(d.am)));
+            
+            ALL_ACCOUNTS.forEach(acc => {
+                if(presentAms.has(acc)){
+                    const legItem = document.createElement('div');
+                    legItem.style.display = 'inline-flex'; legItem.style.alignItems = 'center'; legItem.style.gap = '5px';
+                    legItem.style.fontSize = '0.8rem'; legItem.style.color = 'var(--text-muted)'; legItem.style.cursor = 'pointer';
+                    legItem.style.fontWeight = '600';
+                    
+                    // Al dar clic en la leyenda, filtra por Ejecutivo
+                    legItem.onclick = () => { filters['am'] = acc; applyFilters(); };
+                    
+                    const dot = document.createElement('span');
+                    dot.style.width = '12px'; dot.style.height = '12px'; dot.style.borderRadius = '3px';
+                    dot.style.backgroundColor = palette[acc] || '#94a3b8';
+                    
+                    legItem.appendChild(dot);
+                    legItem.appendChild(document.createTextNode(acc));
+                    propLegend.appendChild(legItem);
+                }
+            });
+        }
+
+        // ---- GRÁFICA 2: ESTATUS DE PROPUESTAS (Horizontal) ----
+        let statusCounts = {};
+        fp.forEach(p => { statusCounts[p.status] = (statusCounts[p.status] || 0) + 1; });
+        let statusLabels = Object.keys(statusCounts).sort((a,b) => statusCounts[b] - statusCounts[a]); 
+        let statusData = statusLabels.map(s => statusCounts[s]);
+
+        buildChart('estatusChart', {
+            type: 'bar',
+            data: {
+                labels: statusLabels,
+                datasets: [{
+                    label: 'Cantidad',
+                    data: statusData,
+                    backgroundColor: statusLabels.map((_, i) => generalPalette[i % generalPalette.length]),
+                    borderRadius: 6
+                }]
+            },
+            options: { 
+                indexAxis: 'y', 
+                responsive: true,
+                onClick: handleChartClick('status'),
+                scales: { 
+                    x: { display: false, beginAtZero: true }, 
+                    y: { grid: { display: false }, border: { display: false } }
+                },
+                plugins: { 
+                    legend: { display: false },
+                    tooltip: { filter: (ctx) => ctx.raw > 0 }
+                }
+            }
+        });
+
+        // ---- GRÁFICA 3: CARGA ACTUAL ----
+        const activeAccountsOnly = ALL_ACCOUNTS.filter(a => a !== 'Otras');
+        const accountsConActivas = activeAccountsOnly.filter(acc => fa.filter(a => a.am === acc).length > 0);
+        const dataActivas = accountsConActivas.map(acc => fa.filter(a => a.am === acc).length);
+
+        buildChart('activasChart', {
+            type: 'bar',
+            data: {
+                labels: accountsConActivas, 
+                datasets: [{
+                    label: 'Campañas Activas',
+                    data: dataActivas,
+                    backgroundColor: accountsConActivas.map(acc => palette[acc]),
+                    borderRadius: 6
+                }]
+            },
+            options: { 
+                responsive: true, 
+                onClick: handleChartClick('am'),
+                scales: cleanScales,
+                plugins: { 
+                    legend: { display: false },
+                    tooltip: { filter: (ctx) => ctx.raw > 0 }
+                } 
+            }
+        });
+
+        // ---- GRÁFICA 4: HISTÓRICO APILADO (Sin Acotaciones/Leyenda) ----
+        const accountsConHistoria = ALL_ACCOUNTS.filter(acc => 
+            fa.filter(a => a.am === acc).length > 0 || ff.filter(f => f.am === acc).length > 0
+        );
+
+        const activasDataAll = accountsConHistoria.map(acc => {
+            let val = fa.filter(a => a.am === acc).length;
+            return val === 0 ? null : val;
+        });
+        const finalizadasDataAll = accountsConHistoria.map(acc => {
+            let val = ff.filter(f => f.am === acc).length;
+            return val === 0 ? null : val;
+        });
+
+        buildChart('stackedChart', {
+            type: 'bar',
+            data: {
+                labels: accountsConHistoria, 
+                datasets: [
+                    { 
+                        label: 'Campañas Activas', 
+                        data: activasDataAll, 
+                        backgroundColor: accountsConHistoria.map(acc => palette[acc]), 
+                        borderRadius: { topLeft: 0, topRight: 0, bottomLeft: 4, bottomRight: 4 } 
+                    },
+                    { 
+                        label: 'Campañas Finalizadas (Histórico)', 
+                        data: finalizadasDataAll, 
+                        backgroundColor: accountsConHistoria.map(acc => lightPalette[acc]), 
+                        borderRadius: { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 } 
+                    }
+                ]
+            },
+            options: { 
+                responsive: true, 
+                onClick: handleChartClick('am'),
+                scales: stackedScales,
+                plugins: {
+                    legend: { display: false }, // ACOTACIONES APAGADAS
+                    tooltip: { filter: (ctx) => ctx.raw > 0 }
+                }
+            }
+        });
+    }
+
+    window.onload = loadAllData;
+</script>
+
+</body>
+</html>
